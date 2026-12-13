@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+
+    <!-- Негізгі күлгін түстер -->
     <color name="purple_primary">#7047C8</color>
     <color name="purple_dark">#5533A5</color>
     <color name="purple_light">#EDE5FA</color>
+
+    <!-- Ашық режим -->
     <color name="background">#FAF8FF</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#211B29</color>
     <color name="gray">#A29BAA</color>
     <color name="border">#D9CDEB</color>
+
+    <!-- Қараңғы режим -->
+    <color name="dark_background">#17131F</color>
+    <color name="dark_surface">#241E30</color>
+    <color name="dark_card">#2D263B</color>
+    <color name="dark_text">#F5F0FF</color>
+    <color name="dark_secondary_text">#C0B5D2</color>
+    <color name="dark_border">#493D5C</color>
+
 </resources>

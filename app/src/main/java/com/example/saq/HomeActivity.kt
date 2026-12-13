@@ -1,52 +1,181 @@
 package com.example.saq
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class HomeActivity : AppCompatActivity() {
 
-    private val purple = Color.rgb(108, 60, 233)
-    private val backgroundColor = Color.rgb(248, 246, 255)
-    private val dark = Color.rgb(55, 48, 75)
-    private val gray = Color.rgb(120, 113, 135)
-    private val white = Color.WHITE
+    private val isDarkMode: Boolean
+        get() = (resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+
+    private val purple: Int
+        get() = if (isDarkMode) Color.rgb(185, 154, 255)
+        else Color.rgb(108, 60, 233)
+
+    private val backgroundColor: Int
+        get() = if (isDarkMode) Color.rgb(23, 19, 31)
+        else Color.rgb(248, 246, 255)
+
+    private val dark: Int
+        get() = if (isDarkMode) Color.rgb(245, 240, 255)
+        else Color.rgb(55, 48, 75)
+
+    private val gray: Int
+        get() = if (isDarkMode) Color.rgb(192, 181, 210)
+        else Color.rgb(120, 113, 135)
+
+    private val white: Int
+        get() = if (isDarkMode) Color.rgb(45, 38, 59)
+        else Color.WHITE
 
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
+    private lateinit var bottomMenu: LinearLayout
 
     private var role = "student"
+    private var selectedTab = 0
+
+    companion object {
+        private const val TAG = "SAQ_LIFECYCLE"
+        private const val KEY_SELECTED_TAB = "selected_tab"
+        private const val KEY_ROLE = "user_role"
+        private const val PREFS_NAME = "saq_home_settings"
+        private const val PREF_SELECTED_TAB = "last_selected_tab"
+
+        private const val THEME_PREFS = "SAQ_SETTINGS"
+        private const val THEME_KEY = "theme_mode"
+
+        private const val FRAGMENT_CONTAINER_ID = 0x534151
+        private const val FRAGMENT_TAG = "SAFETY_TIP_FRAGMENT"
+    }
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
     }
 
+    private fun isLandscape(): Boolean {
+        return resources.configuration.orientation ==
+                Configuration.ORIENTATION_LANDSCAPE
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        role = intent.getStringExtra("role") ?: "student"
+        Log.d(TAG, "onCreate: Activity құрылды")
 
-        root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(backgroundColor)
+        role = savedInstanceState?.getString(KEY_ROLE)
+            ?: intent.getStringExtra("role")
+                    ?: "student"
 
-        content = LinearLayout(this)
-        content.orientation = LinearLayout.VERTICAL
-        content.setPadding(dp(20), dp(20), dp(20), dp(20))
+        // Диагностика кезінде әрдайым басты бет ашылады.
+        selectedTab = 0
 
-        val scrollView = ScrollView(this)
-        scrollView.isFillViewport = true
+        createMainLayout()
+        showSelectedTab()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Log.d(TAG, "onStart: Activity көріне бастады")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Log.d(TAG, "onResume: Activity белсенді")
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Log.d(TAG, "onPause: Activity уақытша тоқтады")
+
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putInt(PREF_SELECTED_TAB, selectedTab)
+            .apply()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Log.d(TAG, "onStop: Activity көрінбейді")
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        Log.d(TAG, "onRestart: Activity қайта іске қосылуда")
+    }
+
+    override fun onDestroy() {
+        Log.d(TAG, "onDestroy: Activity жойылуда")
+        super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(KEY_SELECTED_TAB, selectedTab)
+        outState.putString(KEY_ROLE, role)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+
+        role = savedInstanceState.getString(KEY_ROLE) ?: role
+        selectedTab = 0
+
+        updateBottomMenu()
+        showSelectedTab()
+    }
+
+    private fun showSelectedTab() {
+        selectedTab = 0
+        updateBottomMenu()
+        showHome()
+    }
+
+    private fun createMainLayout() {
+
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(backgroundColor)
+        }
+
+        val page = ConstraintLayout(this).apply {
+            id = View.generateViewId()
+            setBackgroundColor(backgroundColor)
+        }
+
+        bottomMenu = createBottomMenu()
+
+        val scrollView = ScrollView(this).apply {
+            id = View.generateViewId()
+            isFillViewport = true
+            clipToPadding = false
+        }
+
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = if (isLandscape()) 36 else 20
+            setPadding(dp(padding), dp(20), dp(padding), dp(25))
+        }
 
         scrollView.addView(
             content,
@@ -56,16 +185,31 @@ class HomeActivity : AppCompatActivity() {
             )
         )
 
+        val scrollParams = ConstraintLayout.LayoutParams(0, 0).apply {
+            topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToTop = bottomMenu.id
+        }
+
+        page.addView(scrollView, scrollParams)
+
+        val menuParams = ConstraintLayout.LayoutParams(0, dp(65)).apply {
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+        }
+
+        page.addView(bottomMenu, menuParams)
+
         root.addView(
-            scrollView,
+            page,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
-                1.0f
+                1f
             )
         )
-
-        createBottomMenu()
 
         setContentView(root)
 
@@ -73,20 +217,24 @@ class HomeActivity : AppCompatActivity() {
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars()
             )
+
             view.setPadding(0, bars.top, 0, bars.bottom)
             insets
         }
 
-        showHome()
+        ViewCompat.requestApplyInsets(root)
     }
 
-    private fun createBottomMenu() {
-        val menu = LinearLayout(this)
-        menu.orientation = LinearLayout.HORIZONTAL
-        menu.gravity = Gravity.CENTER
-        menu.setBackgroundColor(white)
-        menu.elevation = dp(8).toFloat()
-        menu.setPadding(dp(4), dp(8), dp(4), dp(8))
+    private fun createBottomMenu(): LinearLayout {
+
+        val menu = LinearLayout(this).apply {
+            id = View.generateViewId()
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(white)
+            elevation = dp(8).toFloat()
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+        }
 
         val items = listOf(
             "⌂" to "Басты бет",
@@ -96,29 +244,34 @@ class HomeActivity : AppCompatActivity() {
         )
 
         for (index in items.indices) {
-            val tab = LinearLayout(this)
-            tab.orientation = LinearLayout.VERTICAL
-            tab.gravity = Gravity.CENTER
-            tab.setPadding(dp(4), dp(4), dp(4), dp(4))
-            tab.isClickable = true
-            tab.isFocusable = true
+            val tab = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                isClickable = true
+                isFocusable = true
+            }
 
-            val icon = TextView(this)
-            icon.text = items[index].first
-            icon.textSize = 21f
-            icon.gravity = Gravity.CENTER
+            val icon = TextView(this).apply {
+                text = items[index].first
+                textSize = 21f
+                gravity = Gravity.CENTER
+            }
 
-            val label = TextView(this)
-            label.text = items[index].second
-            label.textSize = 10f
-            label.gravity = Gravity.CENTER
-            label.setTextColor(gray)
-            label.setTypeface(null, Typeface.BOLD)
+            val label = TextView(this).apply {
+                text = items[index].second
+                textSize = 10f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+            }
 
             tab.addView(icon)
             tab.addView(label)
 
             tab.setOnClickListener {
+                selectedTab = index
+                updateBottomMenu()
+
                 when (index) {
                     0 -> showHome()
                     1 -> showSafety()
@@ -129,24 +282,41 @@ class HomeActivity : AppCompatActivity() {
 
             menu.addView(
                 tab,
-                LinearLayout.LayoutParams(
-                    0,
-                    dp(55),
-                    1.0f
-                )
+                LinearLayout.LayoutParams(0, dp(55), 1f)
             )
         }
 
-        root.addView(
-            menu,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(65)
-            )
-        )
+        return menu
+    }
+
+    private fun updateBottomMenu() {
+        if (!::bottomMenu.isInitialized) return
+
+        for (i in 0 until bottomMenu.childCount) {
+            val tab = bottomMenu.getChildAt(i) as LinearLayout
+            val icon = tab.getChildAt(0) as TextView
+            val label = tab.getChildAt(1) as TextView
+
+            if (i == selectedTab) {
+                icon.setTextColor(purple)
+                label.setTextColor(purple)
+            } else {
+                icon.setTextColor(gray)
+                label.setTextColor(gray)
+            }
+        }
     }
 
     private fun clearContent() {
+        val fragment = supportFragmentManager
+            .findFragmentByTag(FRAGMENT_TAG)
+
+        if (fragment != null) {
+            supportFragmentManager.beginTransaction()
+                .remove(fragment)
+                .commitNow()
+        }
+
         content.removeAllViews()
     }
 
@@ -158,17 +328,19 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun addHeader(title: String, subtitle: String) {
-        val heading = TextView(this)
-        heading.text = title
-        heading.textSize = 27f
-        heading.setTextColor(dark)
-        heading.setTypeface(null, Typeface.BOLD)
+        val heading = TextView(this).apply {
+            text = title
+            textSize = if (isLandscape()) 25f else 27f
+            setTextColor(dark)
+            setTypeface(null, Typeface.BOLD)
+        }
 
-        val sub = TextView(this)
-        sub.text = subtitle
-        sub.textSize = 14f
-        sub.setTextColor(gray)
-        sub.setPadding(0, dp(6), 0, dp(18))
+        val sub = TextView(this).apply {
+            text = subtitle
+            textSize = 14f
+            setTextColor(gray)
+            setPadding(0, dp(6), 0, dp(18))
+        }
 
         content.addView(heading)
         content.addView(sub)
@@ -179,26 +351,30 @@ class HomeActivity : AppCompatActivity() {
         title: String,
         description: String
     ) {
-        val card = LinearLayout(this)
-        card.orientation = LinearLayout.VERTICAL
-        card.setPadding(dp(18), dp(20), dp(18), dp(20))
-        card.background = shape(purple, 22)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(20), dp(18), dp(20))
+            background = shape(purple, 22)
+        }
 
-        val icon = TextView(this)
-        icon.text = emoji
-        icon.textSize = 30f
+        val icon = TextView(this).apply {
+            text = emoji
+            textSize = 30f
+        }
 
-        val heading = TextView(this)
-        heading.text = title
-        heading.textSize = 20f
-        heading.setTextColor(white)
-        heading.setTypeface(null, Typeface.BOLD)
-        heading.setPadding(0, dp(8), 0, dp(6))
+        val heading = TextView(this).apply {
+            text = title
+            textSize = 20f
+            setTextColor(if (isDarkMode) Color.rgb(33, 27, 41) else white)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(8), 0, dp(6))
+        }
 
-        val descriptionView = TextView(this)
-        descriptionView.text = description
-        descriptionView.textSize = 14f
-        descriptionView.setTextColor(white)
+        val descriptionView = TextView(this).apply {
+            text = description
+            textSize = 14f
+            setTextColor(if (isDarkMode) Color.rgb(33, 27, 41) else white)
+        }
 
         card.addView(icon)
         card.addView(heading)
@@ -209,18 +385,17 @@ class HomeActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
         params.bottomMargin = dp(20)
-
         content.addView(card, params)
     }
 
     private fun addSectionTitle(title: String) {
-        val text = TextView(this)
-        text.text = title
-        text.textSize = 18f
-        text.setTextColor(dark)
-        text.setTypeface(null, Typeface.BOLD)
-        text.setPadding(0, dp(8), 0, dp(12))
-
+        val text = TextView(this).apply {
+            this.text = title
+            textSize = 18f
+            setTextColor(dark)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(8), 0, dp(12))
+        }
         content.addView(text)
     }
 
@@ -230,50 +405,51 @@ class HomeActivity : AppCompatActivity() {
         description: String,
         activity: Class<out AppCompatActivity>
     ) {
-        val card = LinearLayout(this)
-        card.orientation = LinearLayout.HORIZONTAL
-        card.gravity = Gravity.CENTER_VERTICAL
-        card.setPadding(dp(16), dp(16), dp(16), dp(16))
-        card.background = shape(white, 18)
-        card.elevation = dp(2).toFloat()
-        card.isClickable = true
-        card.isFocusable = true
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = shape(white, 18)
+            elevation = dp(2).toFloat()
+            isClickable = true
+            isFocusable = true
+        }
 
-        val icon = TextView(this)
-        icon.text = emoji
-        icon.textSize = 29f
-        icon.gravity = Gravity.CENTER
+        val icon = TextView(this).apply {
+            text = emoji
+            textSize = 29f
+            gravity = Gravity.CENTER
+        }
 
-        val textLayout = LinearLayout(this)
-        textLayout.orientation = LinearLayout.VERTICAL
-        textLayout.setPadding(dp(14), 0, 0, 0)
+        val textLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
 
-        val heading = TextView(this)
-        heading.text = title
-        heading.textSize = 16f
-        heading.setTextColor(dark)
-        heading.setTypeface(null, Typeface.BOLD)
+        val heading = TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(dark)
+            setTypeface(null, Typeface.BOLD)
+        }
 
-        val sub = TextView(this)
-        sub.text = description
-        sub.textSize = 12f
-        sub.setTextColor(gray)
-        sub.setPadding(0, dp(5), 0, 0)
+        val sub = TextView(this).apply {
+            text = description
+            textSize = 12f
+            setTextColor(gray)
+            setPadding(0, dp(5), 0, 0)
+        }
 
         textLayout.addView(heading)
         textLayout.addView(sub)
 
-        card.addView(
-            icon,
-            LinearLayout.LayoutParams(dp(45), dp(50))
-        )
-
+        card.addView(icon, LinearLayout.LayoutParams(dp(45), dp(50)))
         card.addView(
             textLayout,
             LinearLayout.LayoutParams(
                 0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                1.0f
+                1f
             )
         )
 
@@ -286,61 +462,60 @@ class HomeActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
         params.bottomMargin = dp(12)
-
         content.addView(card, params)
     }
 
-    // Профильдегі жеке ақпараттық беттер
     private fun addInfoService(
         emoji: String,
         title: String,
         description: String,
         message: String
     ) {
-        val card = LinearLayout(this)
-        card.orientation = LinearLayout.HORIZONTAL
-        card.gravity = Gravity.CENTER_VERTICAL
-        card.setPadding(dp(16), dp(16), dp(16), dp(16))
-        card.background = shape(white, 18)
-        card.elevation = dp(2).toFloat()
-        card.isClickable = true
-        card.isFocusable = true
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = shape(white, 18)
+            elevation = dp(2).toFloat()
+            isClickable = true
+            isFocusable = true
+        }
 
-        val icon = TextView(this)
-        icon.text = emoji
-        icon.textSize = 29f
-        icon.gravity = Gravity.CENTER
+        val icon = TextView(this).apply {
+            text = emoji
+            textSize = 29f
+            gravity = Gravity.CENTER
+        }
 
-        val textLayout = LinearLayout(this)
-        textLayout.orientation = LinearLayout.VERTICAL
-        textLayout.setPadding(dp(14), 0, 0, 0)
+        val textLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
 
-        val heading = TextView(this)
-        heading.text = title
-        heading.textSize = 16f
-        heading.setTextColor(dark)
-        heading.setTypeface(null, Typeface.BOLD)
+        val heading = TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(dark)
+            setTypeface(null, Typeface.BOLD)
+        }
 
-        val sub = TextView(this)
-        sub.text = description
-        sub.textSize = 12f
-        sub.setTextColor(gray)
-        sub.setPadding(0, dp(5), 0, 0)
+        val sub = TextView(this).apply {
+            text = description
+            textSize = 12f
+            setTextColor(gray)
+            setPadding(0, dp(5), 0, 0)
+        }
 
         textLayout.addView(heading)
         textLayout.addView(sub)
 
-        card.addView(
-            icon,
-            LinearLayout.LayoutParams(dp(45), dp(50))
-        )
-
+        card.addView(icon, LinearLayout.LayoutParams(dp(45), dp(50)))
         card.addView(
             textLayout,
             LinearLayout.LayoutParams(
                 0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                1.0f
+                1f
             )
         )
 
@@ -357,18 +532,120 @@ class HomeActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
         params.bottomMargin = dp(12)
-
         content.addView(card, params)
     }
 
-    private fun addFooter() {
-        val footer = TextView(this)
-        footer.text = "SAQ 💜 | Сенің қауіпсіздігің — біздің басты мақсатымыз"
-        footer.textSize = 12f
-        footer.setTextColor(gray)
-        footer.gravity = Gravity.CENTER
-        footer.setPadding(0, dp(20), 0, dp(15))
+    private fun addThemeSettings() {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(17), dp(16), dp(17))
+            background = shape(white, 18)
+            elevation = dp(2).toFloat()
+            isClickable = true
+            isFocusable = true
+        }
 
+        val icon = TextView(this).apply {
+            text = "🌙"
+            textSize = 29f
+            gravity = Gravity.CENTER
+        }
+
+        val textLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
+
+        val heading = TextView(this).apply {
+            text = "Тақырып режимі"
+            textSize = 16f
+            setTextColor(dark)
+            setTypeface(null, Typeface.BOLD)
+        }
+
+        val subtitle = TextView(this).apply {
+            text = "Жарық, қараңғы немесе жүйелік режимді таңдау"
+            textSize = 12f
+            setTextColor(gray)
+            setPadding(0, dp(5), 0, 0)
+        }
+
+        textLayout.addView(heading)
+        textLayout.addView(subtitle)
+
+        card.addView(icon, LinearLayout.LayoutParams(dp(45), dp(50)))
+        card.addView(
+            textLayout,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        )
+
+        card.setOnClickListener {
+            showThemeDialog()
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.bottomMargin = dp(12)
+        content.addView(card, params)
+    }
+
+    private fun showThemeDialog() {
+        val preferences = getSharedPreferences(THEME_PREFS, MODE_PRIVATE)
+        val currentMode = preferences.getString(THEME_KEY, "system")
+
+        val options = arrayOf(
+            "☀️ Жарық режим",
+            "🌙 Қараңғы режим",
+            "⚙️ Жүйелік режим"
+        )
+
+        val selectedIndex = when (currentMode) {
+            "light" -> 0
+            "dark" -> 1
+            else -> 2
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Тақырып режимін таңдаңыз")
+            .setSingleChoiceItems(options, selectedIndex) { dialog, which ->
+                val selectedMode = when (which) {
+                    0 -> "light"
+                    1 -> "dark"
+                    else -> "system"
+                }
+
+                preferences.edit()
+                    .putString(THEME_KEY, selectedMode)
+                    .apply()
+
+                val nightMode = when (selectedMode) {
+                    "light" -> AppCompatDelegate.MODE_NIGHT_NO
+                    "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+                    else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                }
+
+                AppCompatDelegate.setDefaultNightMode(nightMode)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Жабу", null)
+            .show()
+    }
+
+    private fun addFooter() {
+        val footer = TextView(this).apply {
+            text = "SAQ 💜 | Сенің қауіпсіздігің — біздің басты мақсатымыз"
+            textSize = 12f
+            setTextColor(gray)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(20), 0, dp(15))
+        }
         content.addView(footer)
     }
 
@@ -380,24 +657,36 @@ class HomeActivity : AppCompatActivity() {
                 "Сәлеметсіз бе! 👋",
                 "SAQ ата-аналарға арналған көмекші кеңістік"
             )
-
-            addBanner(
-                "💜",
-                "Балаңыздың қауіпсіздігі маңызды",
-                "Балаңызды тыңдаңыз, қолдаңыз және бірге шешім табыңыз."
-            )
         } else {
             addHeader(
                 "Сәлем! 👋",
                 "SAQ — сенің қауіпсіз кеңістігің"
             )
-
-            addBanner(
-                "💜",
-                "Сен жалғыз емессің!",
-                "Біз сені тыңдауға және қолдауға дайынбыз. Өзіңді бағала!"
-            )
         }
+
+        val fragmentContainer = FrameLayout(this).apply {
+            id = FRAGMENT_CONTAINER_ID
+        }
+
+        val fragmentParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        fragmentParams.bottomMargin = dp(20)
+        content.addView(fragmentContainer, fragmentParams)
+
+        val fragment = SafetyTipFragment.newInstance(
+            "Сен жалғыз емессің! 💜",
+            if (role == "parent") {
+                "Балаңызды тыңдаңыз, қолдаңыз және бірге шешім табыңыз. Балаңыздың қауіпсіздігі мен көңіл күйіне назар аударыңыз."
+            } else {
+                "Біз сені тыңдауға және қолдауға дайынбыз. Егер біреу сені ренжітсе, сенімді ересек адамға айт. Өзіңді бағала!"
+            }
+        )
+
+        supportFragmentManager.beginTransaction()
+            .replace(FRAGMENT_CONTAINER_ID, fragment, FRAGMENT_TAG)
+            .commitNow()
 
         addSectionTitle("Негізгі бөлімдер")
 
@@ -420,6 +709,27 @@ class HomeActivity : AppCompatActivity() {
             "Қауіпсіздік",
             "Қауіпсіздік ережелері мен ақпарат",
             SafetyActivity::class.java
+        )
+
+        addService(
+            "📋",
+            "Сақталған оқиғалар",
+            "SQLite-та сақталған хабарламаларды көру",
+            ReportsActivity::class.java
+        )
+
+        addService(
+            "📚",
+            "Master-Detail",
+            "Бөлімдер тізімі мен толық ақпаратты көру",
+            MasterDetailActivity::class.java
+        )
+
+        addService(
+            "🔄",
+            "Dynamic Fragments",
+            "Fragment қосу, ауыстыру, жою және Back Stack",
+            DynamicFragmentActivity::class.java
         )
 
         addFooter()
@@ -462,6 +772,13 @@ class HomeActivity : AppCompatActivity() {
             AcademyActivity::class.java
         )
 
+        addService(
+            "📋",
+            "Сақталған оқиғалар",
+            "Жіберілген хабарламаларды көру",
+            ReportsActivity::class.java
+        )
+
         addFooter()
     }
 
@@ -501,39 +818,39 @@ class HomeActivity : AppCompatActivity() {
 
         val isParent = role == "parent"
 
-        val profileCard = LinearLayout(this)
-        profileCard.orientation = LinearLayout.VERTICAL
-        profileCard.gravity = Gravity.CENTER
-        profileCard.setPadding(dp(20), dp(24), dp(20), dp(24))
-        profileCard.background = shape(white, 22)
-        profileCard.elevation = dp(2).toFloat()
-
-        val avatar = TextView(this)
-        avatar.text = if (isParent) "👨‍👩‍👧" else "👤"
-        avatar.textSize = 48f
-        avatar.gravity = Gravity.CENTER
-
-        val name = TextView(this)
-        name.text = if (isParent) {
-            "Ата-ана аккаунты"
-        } else {
-            "Оқушы аккаунты"
+        val profileCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+            background = shape(white, 22)
+            elevation = dp(2).toFloat()
         }
-        name.textSize = 20f
-        name.setTextColor(dark)
-        name.setTypeface(null, Typeface.BOLD)
-        name.gravity = Gravity.CENTER
-        name.setPadding(0, dp(10), 0, dp(6))
 
-        val roleText = TextView(this)
-        roleText.text = if (isParent) {
-            "SAQ ата-аналар кеңістігі"
-        } else {
-            "SAQ оқушылар кеңістігі"
+        val avatar = TextView(this).apply {
+            text = if (isParent) "👨‍👩‍👧" else "👤"
+            textSize = 48f
+            gravity = Gravity.CENTER
         }
-        roleText.textSize = 14f
-        roleText.setTextColor(gray)
-        roleText.gravity = Gravity.CENTER
+
+        val name = TextView(this).apply {
+            text = if (isParent) "Ата-ана аккаунты" else "Оқушы аккаунты"
+            textSize = 20f
+            setTextColor(dark)
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(6))
+        }
+
+        val roleText = TextView(this).apply {
+            text = if (isParent) {
+                "SAQ ата-аналар кеңістігі"
+            } else {
+                "SAQ оқушылар кеңістігі"
+            }
+            textSize = 14f
+            setTextColor(gray)
+            gravity = Gravity.CENTER
+        }
 
         profileCard.addView(avatar)
         profileCard.addView(name)
@@ -544,10 +861,10 @@ class HomeActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
         profileParams.bottomMargin = dp(22)
-
         content.addView(profileCard, profileParams)
 
         addSectionTitle("Қосымша ақпарат")
+        addThemeSettings()
 
         addInfoService(
             "🔔",
@@ -577,16 +894,17 @@ class HomeActivity : AppCompatActivity() {
             "Қауіпсіздік ережелерін оқу үшін Қауіпсіздік бөліміне өтіңіз. Оқиға туралы хабарлау үшін Оқиға туралы хабарлау батырмасын пайдаланыңыз. Ата-аналарға арналған кеңестер Ата-ана қолдауы бөлімінде орналасқан."
         )
 
-        val logout = TextView(this)
-        logout.text = "Шығу"
-        logout.textSize = 16f
-        logout.setTextColor(Color.RED)
-        logout.gravity = Gravity.CENTER
-        logout.setTypeface(null, Typeface.BOLD)
-        logout.setPadding(dp(16), dp(16), dp(16), dp(16))
-        logout.background = shape(white, 16)
-        logout.isClickable = true
-        logout.isFocusable = true
+        val logout = TextView(this).apply {
+            text = "Шығу"
+            textSize = 16f
+            setTextColor(Color.RED)
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = shape(white, 16)
+            isClickable = true
+            isFocusable = true
+        }
 
         logout.setOnClickListener {
             AlertDialog.Builder(this)
@@ -595,9 +913,11 @@ class HomeActivity : AppCompatActivity() {
                 .setNegativeButton("Жоқ", null)
                 .setPositiveButton("Иә") { _, _ ->
                     val intent = Intent(this, MainActivity::class.java)
+
                     intent.flags =
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                                 Intent.FLAG_ACTIVITY_CLEAR_TASK
+
                     startActivity(intent)
                     finish()
                 }
@@ -610,7 +930,6 @@ class HomeActivity : AppCompatActivity() {
         )
         logoutParams.topMargin = dp(12)
         logoutParams.bottomMargin = dp(20)
-
         content.addView(logout, logoutParams)
 
         addFooter()

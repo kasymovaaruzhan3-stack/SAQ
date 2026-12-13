@@ -1,15 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+
     <style name="Base.Theme.SAQ" parent="Theme.Material3.DayNight.NoActionBar">
+
+        <!-- Негізгі түстер -->
         <item name="colorPrimary">@color/purple_primary</item>
         <item name="colorSecondary">@color/purple_light</item>
+
+        <!-- Material Design 3 -->
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">?android:attr/colorBackground</item>
+        <item name="colorOnSurface">?android:attr/textColorPrimary</item>
+
+        <!-- Қаріп -->
         <item name="android:fontFamily">sans</item>
+
+        <!-- Терезе параметрлері -->
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowBackground">@color/background</item>
+
+        <!-- Жүйелік жолақтар -->
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:windowBackground">@color/background</item>
+
+        <!-- Автоматты Force Dark өшіріледі -->
+        <item name="android:forceDarkAllowed">false</item>
+
     </style>
 
     <style name="Theme.SAQ" parent="Base.Theme.SAQ" />
+
 </resources>

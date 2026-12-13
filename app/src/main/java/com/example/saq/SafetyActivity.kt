@@ -1,13 +1,18 @@
 package com.example.saq
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -194,6 +199,54 @@ class SafetyActivity : AppCompatActivity() {
             )
         }
 
+        // Сыртқы қосымшалармен байланыс
+        addSectionTitle(content, "Пайдалы әрекеттер")
+
+        addActionCard(
+            content,
+            "📞",
+            "112 — Жедел көмек",
+            "Төтенше жағдай кезінде қоңырау шалу терезесін ашу."
+        ) {
+            openDialer("112")
+        }
+
+        addActionCard(
+            content,
+            "🚔",
+            "102 — Полиция",
+            "Полицияға хабарласу үшін нөмірді теру."
+        ) {
+            openDialer("102")
+        }
+
+        addActionCard(
+            content,
+            "✉️",
+            "Email арқылы хат жіберу",
+            "Электрондық пошта қосымшасын ашу."
+        ) {
+            showEmailDialog()
+        }
+
+        addActionCard(
+            content,
+            "📍",
+            "Google Maps картасы",
+            "Қажетті мекенжайды картадан іздеу."
+        ) {
+            showMapDialog()
+        }
+
+        addActionCard(
+            content,
+            "📤",
+            "Бөлісу",
+            "SAQ қауіпсіздік ережелерін басқа адамға жіберу."
+        ) {
+            shareSafetyInfo()
+        }
+
         val footer = TextView(this).apply {
             text = "SAQ 💜 Сен жалғыз емессің!"
             textSize = 15f
@@ -217,6 +270,149 @@ class SafetyActivity : AppCompatActivity() {
         }
 
         ViewCompat.requestApplyInsets(root)
+    }
+
+    // Телефон теру терезесін ашу
+    private fun openDialer(number: String) {
+        val intent = Intent(
+            Intent.ACTION_DIAL,
+            Uri.parse("tel:$number")
+        )
+        openExternalApp(intent)
+    }
+
+    // Email енгізу терезесі
+    private fun showEmailDialog() {
+        val emailInput = EditText(this).apply {
+            hint = "Мысалы: example@gmail.com"
+            textSize = 15f
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(
+                emailInput,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Email мекенжайы")
+            .setMessage("Хат жіберетін адамның электрондық поштасын енгіз:")
+            .setView(container)
+            .setNegativeButton("Бас тарту", null)
+            .setPositiveButton("Жалғастыру") { _, _ ->
+                val email = emailInput.text.toString().trim()
+
+                if (email.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                    Toast.makeText(
+                        this,
+                        "Email мекенжайын дұрыс енгіз!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    val intent = Intent(Intent.ACTION_SENDTO).apply {
+                        data = Uri.parse("mailto:$email")
+                        putExtra(Intent.EXTRA_SUBJECT, "SAQ — Көмек сұрау")
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            "Сәлеметсіз бе! Мен SAQ қосымшасы арқылы хабарласып отырмын."
+                        )
+                    }
+                    openExternalApp(intent)
+                }
+            }
+            .show()
+    }
+
+    // Картадан мекенжай іздеу
+    private fun showMapDialog() {
+        val placeInput = EditText(this).apply {
+            hint = "Мекенжайды енгіз"
+            textSize = 15f
+            setSingleLine(true)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(
+                placeInput,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Мекенжай іздеу")
+            .setMessage("Картадан іздейтін мекенжайды енгіз:")
+            .setView(container)
+            .setNegativeButton("Бас тарту", null)
+            .setPositiveButton("Картаны ашу") { _, _ ->
+                val place = placeInput.text.toString().trim()
+
+                if (place.isEmpty()) {
+                    Toast.makeText(
+                        this,
+                        "Мекенжайды енгіз!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    val intent = Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("geo:0,0?q=${Uri.encode(place)}")
+                    )
+                    openExternalApp(intent)
+                }
+            }
+            .show()
+    }
+
+    // Ақпаратты басқа адаммен бөлісу
+    private fun shareSafetyInfo() {
+        val shareText =
+            "🛡️ SAQ — Қауіпсіздік ережелері\n\n" +
+                    "1. Өзіңді бағала.\n" +
+                    "2. Қорлыққа үндеме.\n" +
+                    "3. Интернетте жеке мәліметтеріңді жариялама.\n" +
+                    "4. Қорлау жағдайындағы дәлелдерді сақта.\n" +
+                    "5. Сенімді ересек адамнан көмек сұра.\n" +
+                    "6. Басқаларды құрметте.\n\n" +
+                    "Төтенше жағдайда: 112\n" +
+                    "Полиция: 102\n\n" +
+                    "SAQ 💜 Сен жалғыз емессің!"
+
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, shareText)
+        }
+
+        openExternalApp(
+            Intent.createChooser(intent, "Ақпаратпен бөлісу")
+        )
+    }
+
+    // Сыртқы қосымшаны қауіпсіз ашу
+    private fun openExternalApp(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(
+                this,
+                "Бұл әрекетті орындайтын қосымша табылмады.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun addSectionTitle(

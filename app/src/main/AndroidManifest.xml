@@ -9,6 +9,18 @@
         android:theme="@style/Theme.SAQ">
 
         <activity
+            android:name=".DynamicFragmentActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".MasterDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ReportsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".InfoActivity"
             android:exported="false" />
 

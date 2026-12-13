@@ -32,6 +32,8 @@ class ReportActivity : AppCompatActivity() {
     private lateinit var descriptionInput: EditText
     private lateinit var phoneInput: EditText
 
+    private lateinit var databaseHelper: DatabaseHelper
+
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
     }
@@ -158,18 +160,39 @@ class ReportActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("📋 Мәліметтерді тексеру")
             .setMessage(
-                "$report\n\n" +
-                        "Енгізілген ақпаратты тексеріңіз. " +
-                        "Бұл нұсқада хабарлама серверге жіберілмейді."
+                "$report\n\nМәліметтерді дерекқорға сақтаймыз ба?"
             )
             .setNegativeButton("Өзгерту", null)
-            .setPositiveButton("Растау") { dialog, _ ->
+            .setPositiveButton("Сақтау") { dialog, _ ->
 
-                Toast.makeText(
-                    this,
-                    "Мәліметтер тексерілді. Нақты жіберу қызметі әлі қосылмаған.",
-                    Toast.LENGTH_LONG
-                ).show()
+                val saved = databaseHelper.addReport(
+                    message = report,
+                    type = type,
+                    place = place,
+                    time = time,
+                    phone = phone
+                )
+
+                if (saved) {
+                    Toast.makeText(
+                        this,
+                        "✅ Оқиға туралы мәлімет сақталды!",
+                        Toast.LENGTH_LONG
+                    ).show()
+
+                    typeSpinner.setSelection(0)
+                    placeInput.text.clear()
+                    timeInput.text.clear()
+                    descriptionInput.text.clear()
+                    phoneInput.text.clear()
+
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Мәліметті сақтау кезінде қате пайда болды.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
 
                 dialog.dismiss()
             }
@@ -178,6 +201,8 @@ class ReportActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        databaseHelper = DatabaseHelper(this)
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL

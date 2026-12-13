@@ -33,36 +33,54 @@ class LoginActivity : AppCompatActivity() {
         }
 
         btnLogin.setOnClickListener {
+
             val email = etEmail.text.toString().trim()
             val password = etPassword.text.toString()
 
             if (email.isEmpty() || password.isEmpty()) {
                 showMessage("Email мен құпиясөзді енгізіңіз")
-            } else {
-                val isValid = databaseHelper.loginUser(
-                    email,
-                    password,
-                    role
+                return@setOnClickListener
+            }
+
+            val isValid = databaseHelper.loginUser(
+                email,
+                password,
+                role
+            )
+
+            if (isValid) {
+
+                Toast.makeText(
+                    this,
+                    "КІРУ СӘТТІ! HOME АШЫЛУДА",
+                    Toast.LENGTH_LONG
+                ).show()
+
+                val homeIntent = Intent(
+                    this,
+                    HomeActivity::class.java
                 )
 
-                if (isValid) {
-                    val intent = Intent(this, HomeActivity::class.java)
-                    intent.putExtra("language", "kk")
-                    intent.putExtra("role", role)
-                    startActivity(intent)
-                    finish()
-                } else {
-                    showMessage(
-                        "Email немесе құпиясөз қате. Алдымен тіркеліңіз."
-                    )
-                }
+                homeIntent.putExtra("language", "kk")
+                homeIntent.putExtra("role", role)
+
+                startActivity(homeIntent)
+
+            } else {
+                showMessage(
+                    "Email немесе құпиясөз қате. Алдымен тіркеліңіз."
+                )
             }
         }
 
         tvRegister.setOnClickListener {
-            val intent = Intent(this, RegisterActivity::class.java)
-            intent.putExtra("role", role)
-            startActivity(intent)
+            val registerIntent = Intent(
+                this,
+                RegisterActivity::class.java
+            )
+
+            registerIntent.putExtra("role", role)
+            startActivity(registerIntent)
         }
     }
 
@@ -70,7 +88,7 @@ class LoginActivity : AppCompatActivity() {
         Toast.makeText(
             this,
             message,
-            Toast.LENGTH_SHORT
+            Toast.LENGTH_LONG
         ).show()
     }
 }
